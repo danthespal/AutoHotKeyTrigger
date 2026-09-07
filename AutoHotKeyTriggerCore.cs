@@ -32,7 +32,7 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger
         public override string Author => "OriathHub";
 
         /// <inheritdoc />
-        public override string Version => "1.0.0";
+        public override string Version => "1.0.1";
 
         private AutoHotKeyTriggerSettings Settings = new();
 
