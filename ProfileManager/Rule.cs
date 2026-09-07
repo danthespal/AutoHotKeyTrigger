@@ -24,11 +24,16 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger.ProfileManager
         private static bool expand = false;
         private ConditionType newConditionType = ConditionType.AILMENT;
         private readonly Stopwatch cooldownStopwatch = Stopwatch.StartNew();
+        private readonly Stopwatch followUpStopwatch = new();
+        private bool followUpPending;
 
         [JsonProperty("Conditions", NullValueHandling = NullValueHandling.Ignore)]
         private readonly List<DynamicCondition> conditions = new();
 
         [JsonProperty] private float delayBetweenRuns = 0;
+        [JsonProperty] private bool enableFollowUp;
+        [JsonProperty] private VK followUpKey = VK.KEY_A;
+        [JsonProperty] private float followUpDelaySeconds;
 
         /// <summary>
         ///     Enable/Disable the rule.
@@ -65,6 +70,9 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger.ProfileManager
             this.Enabled = false;
             this.Name = $"{other.Name}1";
             this.Key = other.Key;
+            this.enableFollowUp = other.enableFollowUp;
+            this.followUpKey = other.followUpKey;
+            this.followUpDelaySeconds = other.followUpDelaySeconds;
             this.conditions = new();
             foreach (var condition in other.conditions)
             {
@@ -114,6 +122,7 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger.ProfileManager
             }
 
             this.DrawCooldownWidget();
+            this.DrawFollowUpSettings();
             this.DrawAddNewCondition();
             this.DrawExistingConditions();
         }
@@ -124,14 +133,52 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger.ProfileManager
         /// <param name="logger"></param>
         public void Execute(Action<string> logger)
         {
-            if (this.Enabled && this.Evaluate())
+            if (!this.Enabled)
             {
-                if (MiscHelper.KeyUp(this.Key))
+                this.CancelPendingFollowUp();
+                return;
+            }
+
+            if (this.followUpPending)
+            {
+                if (!this.enableFollowUp || !this.conditions.TrueForAll(x => x.Evaluate()))
                 {
-                    logger($"{this.Key} is pressed.");
-                    this.cooldownStopwatch.Restart();
+                    this.CancelPendingFollowUp();
+                    logger($"{this.Name}: follow-up action cancelled.");
+                    return;
+                }
+
+                if (this.followUpStopwatch.Elapsed.TotalSeconds >= this.followUpDelaySeconds &&
+                    MiscHelper.KeyUp(this.followUpKey))
+                {
+                    logger($"{this.Name}: sent follow-up {this.followUpKey}.");
+                    this.CancelPendingFollowUp();
+                }
+
+                return;
+            }
+
+            if (this.Evaluate() && MiscHelper.KeyUp(this.Key))
+            {
+                logger($"{this.Name}: sent {this.Key}.");
+                this.cooldownStopwatch.Restart();
+
+                if (this.enableFollowUp)
+                {
+                    this.followUpPending = true;
+                    this.followUpStopwatch.Restart();
+                    logger($"{this.Name}: queued {this.followUpKey} in {this.followUpDelaySeconds:0.###} seconds.");
                 }
             }
+        }
+
+        /// <summary>
+        ///     Cancels the queued follow-up action, if any.
+        /// </summary>
+        public void CancelPendingFollowUp()
+        {
+            this.followUpPending = false;
+            this.followUpStopwatch.Reset();
         }
 
         /// <summary>
@@ -228,6 +275,28 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger.ProfileManager
                     cooldownTimeFraction < 1f ? $"Cooling {(cooldownTimeFraction * 100f):0}%" : "Ready");
                 ImGui.PopStyleColor();
             }
+        }
+
+        private void DrawFollowUpSettings()
+        {
+            ImGui.Checkbox("Enable follow-up action", ref this.enableFollowUp);
+            if (!this.enableFollowUp)
+            {
+                return;
+            }
+
+            var selectedFollowUpKey = this.followUpKey;
+            if (ImGuiHelper.NonContinuousEnumComboBox("Follow-up key", ref selectedFollowUpKey))
+            {
+                this.followUpKey = selectedFollowUpKey;
+            }
+
+            ImGui.DragFloat(
+                "Delay before follow-up (seconds)",
+                ref this.followUpDelaySeconds,
+                0.05f,
+                0.0f,
+                5.0f);
         }
 
         private void DrawExistingConditions()

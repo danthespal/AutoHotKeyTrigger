@@ -32,7 +32,7 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger
         public override string Author => "OriathHub";
 
         /// <inheritdoc />
-        public override string Version => "1.0.1";
+        public override string Version => "1.0.2";
 
         private AutoHotKeyTriggerSettings Settings = new();
 
@@ -343,6 +343,7 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger
         {
             this.onAreaChange?.Cancel();
             this.onAreaChange = null;
+            this.CancelPendingFollowUps();
         }
 
         /// <inheritdoc />
@@ -497,6 +498,18 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger
             {
                 yield return new Wait(RemoteEvents.AreaChanged);
                 this.stopShowingAutoQuitWarning = false;
+                this.CancelPendingFollowUps();
+            }
+        }
+
+        private void CancelPendingFollowUps()
+        {
+            foreach (var profile in this.Settings.Profiles.Values)
+            {
+                foreach (var rule in profile.Rules)
+                {
+                    rule.CancelPendingFollowUp();
+                }
             }
         }
     }
