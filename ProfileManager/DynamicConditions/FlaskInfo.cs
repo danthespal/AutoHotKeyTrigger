@@ -25,9 +25,13 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger.ProfileManager.DynamicConditions
         /// <param name="state">State to build the structure from</param>
         /// <param name="flaskItem">The flask entity</param>
         /// <param name="slot">flask slot in the flask inventory</param>
+        /// <param name="flaskActive">
+        ///     The player's <see cref="Buffs.FlaskActive" /> flags, read once by the caller for all slots
+        ///     (each <c>TryGetComponent&lt;Buffs&gt;</c> re-reads every status effect); null when unavailable.
+        /// </param>
         /// <returns></returns>
         /// <exception cref="Exception"></exception>
-        public static FlaskInfo From(InGameState state, Item flaskItem, int slot)
+        public static FlaskInfo From(InGameState state, Item flaskItem, int slot, bool[]? flaskActive)
         {
             if (flaskItem.Address == IntPtr.Zero)
             {

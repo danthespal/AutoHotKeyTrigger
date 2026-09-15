@@ -61,11 +61,12 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger.ProfileManager.DynamicConditions
         ///     Creates a new instance
         /// </summary>
         /// <param name="state">State to build the structure from</param>
-        public FlasksInfo(InGameState state)
+        /// <param name="flaskActive">The player's flask-active flags, or null when the player has no Buffs component</param>
+        public FlasksInfo(InGameState state, bool[]? flaskActive)
         {
             this.flasks = Enumerable.Range(0, FlaskCount)
                                     .Select(i => state.CurrentAreaInstance.ServerDataObject.FlaskInventory[0, i])
-                                    .Select((f, k) => FlaskInfo.From(state, f, k))
+                                    .Select((f, k) => FlaskInfo.From(state, f, k, flaskActive))
                                     .ToList();
         }
     }

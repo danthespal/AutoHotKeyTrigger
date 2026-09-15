@@ -62,7 +62,7 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger.ProfileManager.DynamicConditions
                     this.PlayerIsShapeShifted = false;
                 }
 
-                this.Flasks = new FlasksInfo(state);
+                this.Flasks = new FlasksInfo(state, playerBuffs?.FlaskActive);
                 this.nearbyMonsterInfo = new Lazy<NearbyMonsterInfo>(() => new NearbyMonsterInfo(state));
             }
         }
