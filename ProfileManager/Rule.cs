@@ -122,6 +122,17 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger.ProfileManager
             }
 
             this.DrawCooldownWidget();
+            if (this.conditions.Count == 0)
+            {
+                ImGui.PushStyleColor(ImGuiCol.Text, ImGuiHelper.Color(255, 190, 60, 255));
+                ImGui.TextWrapped(this.delayBetweenRuns <= 0f
+                    ? "This rule has no conditions, so it would fire every frame. It stays inactive " +
+                      "until you add a condition or set a cooldown above."
+                    : $"This rule has no conditions: it presses {this.Key} unconditionally every " +
+                      $"{this.delayBetweenRuns:0.##}s while the plugin is running.");
+                ImGui.PopStyleColor();
+            }
+
             this.DrawFollowUpSettings();
             this.DrawAddNewCondition();
             this.DrawExistingConditions();
@@ -250,6 +261,16 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger.ProfileManager
         /// <returns>true if all the rules conditions are true otherwise false.</returns>
         private bool Evaluate()
         {
+            // TrueForAll is vacuously true on an empty list, so a rule with no conditions is
+            // unconditional. That is a legitimate timed macro when a cooldown is set, but with the
+            // default cooldown of zero it presses the key on *every* frame — which is what a rule
+            // looks like for as long as it takes to configure one after clicking Add. Require a
+            // cooldown before an unconditional rule may fire; DrawSettings explains this inline.
+            if (this.conditions.Count == 0 && this.delayBetweenRuns <= 0f)
+            {
+                return false;
+            }
+
             if (this.cooldownStopwatch.Elapsed.TotalSeconds > this.delayBetweenRuns)
             {
                 if (this.conditions.TrueForAll(x => x.Evaluate()))

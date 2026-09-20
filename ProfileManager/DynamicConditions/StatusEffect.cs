@@ -19,7 +19,13 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger.ProfileManager.DynamicConditions
             this.Exists
                 ? double.IsPositiveInfinity(this.TimeLeft)
                       ? 100
-                      : 100 * (this.TimeLeft / this.TotalTime)
+                      // TotalTime comes from game memory and can read as zero (a torn read, or an
+                      // effect with no duration). Dividing by it yields Infinity or NaN rather than
+                      // throwing, and every comparison against NaN is false — so a user condition
+                      // would silently never match instead of reporting anything.
+                      : this.TotalTime > 0
+                            ? 100 * (this.TimeLeft / this.TotalTime)
+                            : 0
                 : 0;
     }
 }

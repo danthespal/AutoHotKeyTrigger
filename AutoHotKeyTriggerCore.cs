@@ -1,4 +1,4 @@
-namespace OriathHub.Plugins.AutoHotKeyTrigger
+﻿namespace OriathHub.Plugins.AutoHotKeyTrigger
 {
     using System;
     using System.Collections.Generic;
@@ -32,7 +32,11 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger
         public override string Author => "OriathHub";
 
         /// <inheritdoc />
-        public override string Version => "1.0.3";
+#if DEBUG
+        public override string Version => "0.0.0-dev";
+#else
+        public override string Version => PluginVersion.Value;
+#endif
 
         private AutoHotKeyTriggerSettings Settings = new();
 
@@ -52,6 +56,13 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger
         private bool stopShowingAutoQuitWarning = false;
         private bool autoQuitHotkeyDown = false;
         private bool dumpStatusEffectHotkeyDown = false;
+
+        /// <summary>
+        ///     Whether <see cref="OnEnable" /> got as far as reading the saved settings. Persisting
+        ///     while this is false would write freshly-defaulted settings over the user's real profiles
+        ///     and rules, so <see cref="SaveSettings" /> refuses until a load has succeeded.
+        /// </summary>
+        private bool settingsLoaded;
 
         private string SettingPathname => Path.Join(this.DllDirectory, "config", "settings.txt");
         private bool ShouldExecuteAutoQuit =>
@@ -349,38 +360,78 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger
         /// <inheritdoc />
         public override void OnEnable(bool isGameOpened)
         {
-            var jsonData2 = File.ReadAllText(this.DllDirectory + @"/StatusEffectGroup.json");
-            JsonDataHelper.StatusEffectGroups = JsonConvert.DeserializeObject<
-                Dictionary<string, List<string>>>(jsonData2)
-                ?? new Dictionary<string, List<string>>();
+            // Never let a missing/corrupt asset abort OnEnable. An exception here is swallowed by the
+            // host, which leaves the plugin flagged Enabled with default settings — and the next save
+            // tick then overwrites the user's real profiles and rules with those defaults.
+            var statusEffectGroupFile = Path.Join(this.DllDirectory, "StatusEffectGroup.json");
+            try
+            {
+                JsonDataHelper.StatusEffectGroups = JsonConvert.DeserializeObject<
+                    Dictionary<string, List<string>>>(File.ReadAllText(statusEffectGroupFile))
+                    ?? new Dictionary<string, List<string>>();
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            {
+                JsonDataHelper.StatusEffectGroups = new Dictionary<string, List<string>>();
+                Log.Error(
+                    $"Could not read {statusEffectGroupFile}: {ex.Message}. Status-effect group conditions will not match.",
+                    this.Name);
+            }
 
             if (File.Exists(this.SettingPathname))
             {
-                var content = File.ReadAllText(this.SettingPathname);
-                this.Settings = JsonConvert.DeserializeObject<AutoHotKeyTriggerSettings>(
-                    content,
-                    new JsonSerializerSettings
-                    {
-                        TypeNameHandling = TypeNameHandling.Auto
-                    }) ?? new AutoHotKeyTriggerSettings();
+                try
+                {
+                    var content = File.ReadAllText(this.SettingPathname);
+                    this.Settings = JsonConvert.DeserializeObject<AutoHotKeyTriggerSettings>(
+                        content,
+                        new JsonSerializerSettings
+                        {
+                            TypeNameHandling = TypeNameHandling.Auto,
+
+                            // TypeNameHandling honours any $type in the file, and profiles get shared
+                            // between players. Restrict construction to this plugin's own types.
+                            SerializationBinder = PluginTypeBinder.Instance,
+                        }) ?? new AutoHotKeyTriggerSettings();
+                    this.settingsLoaded = true;
+                }
+                catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+                {
+                    // Leave settingsLoaded false so SaveSettings won't overwrite the file we failed to
+                    // read — the user's rules are still on disk and recoverable.
+                    Log.Error(
+                        $"Could not read {this.SettingPathname}: {ex.Message}. Settings are NOT loaded and will not be saved over.",
+                        this.Name);
+                }
             }
             else
             {
                 this.CreateDefaultProfile();
+                this.settingsLoaded = true;
             }
 
-            this.onAreaChange = CoroutineHandler.Start(this.EnableAutoQuitWarningUiOnAreaChange());
+            this.onAreaChange = this.StartCoroutine(
+                this.EnableAutoQuitWarningUiOnAreaChange(), "AutoHotKeyTrigger.AreaChange");
         }
 
         /// <inheritdoc />
         public override void SaveSettings()
         {
+            if (!this.settingsLoaded)
+            {
+                return;
+            }
+
             Directory.CreateDirectory(Path.GetDirectoryName(this.SettingPathname) ?? string.Empty);
             var settingsData = JsonConvert.SerializeObject(this.Settings,
                 Formatting.Indented,
                 new JsonSerializerSettings
                 {
-                    TypeNameHandling = TypeNameHandling.Auto
+                    TypeNameHandling = TypeNameHandling.Auto,
+
+                    // Same binder on the way out; its BindToName reproduces Newtonsoft's default
+                    // output, so the on-disk format is unchanged.
+                    SerializationBinder = PluginTypeBinder.Instance,
                 });
             File.WriteAllText(this.SettingPathname, settingsData);
         }
