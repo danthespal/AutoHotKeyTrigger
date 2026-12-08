@@ -110,9 +110,9 @@
                 ImGui.SameLine();
                 if (ImGui.Button("Add"))
                 {
-                    if (!string.IsNullOrEmpty(this.newProfileName))
+                    if (!string.IsNullOrEmpty(this.newProfileName) &&
+                        this.Settings.Profiles.TryAdd(this.newProfileName, new Profile()))
                     {
-                        this.Settings.Profiles.Add(this.newProfileName, new Profile());
                         this.newProfileName = string.Empty;
                     }
                 }
@@ -217,9 +217,9 @@
                 ImGui.SameLine();
                 if (ImGui.Button("Add"))
                 {
-                    if (!string.IsNullOrEmpty(this.newProfileName))
+                    if (!string.IsNullOrEmpty(this.newProfileName) &&
+                        this.Settings.Profiles.TryAdd(this.newProfileName, new Profile()))
                     {
-                        this.Settings.Profiles.Add(this.newProfileName, new Profile());
                         this.newProfileName = string.Empty;
                     }
                 }

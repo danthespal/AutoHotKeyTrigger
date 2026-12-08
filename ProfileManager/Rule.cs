@@ -252,6 +252,13 @@ namespace OriathHub.Plugins.AutoHotKeyTrigger.ProfileManager
         /// <param name="j">index of the condition to swap.</param>
         private void Swap(int i, int j)
         {
+            // The drop target accepts a "ConditionIndex" drag from any rule's list, so the source
+            // index can be -1 (drag started in another rule) or stale.
+            if ((uint)i >= (uint)this.conditions.Count || (uint)j >= (uint)this.conditions.Count)
+            {
+                return;
+            }
+
             (this.conditions[i], this.conditions[j]) = (this.conditions[j], this.conditions[i]);
         }
 
